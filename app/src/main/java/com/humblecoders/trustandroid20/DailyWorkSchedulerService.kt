@@ -17,7 +17,7 @@ class DailyWorkSchedulerService : JobService() {
 
         WorkManager.getInstance(applicationContext).enqueueUniquePeriodicWork(
             "BackgroundScanWorker",
-            ExistingPeriodicWorkPolicy.KEEP,  // Keep the existing work, if any
+            ExistingPeriodicWorkPolicy.REPLACE,  // Keep the existing work, if any
             workRequest
         )
 

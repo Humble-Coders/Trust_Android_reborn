@@ -5,12 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import android.util.Log
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme
-import androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.google.firebase.auth.FirebaseAuth
 import java.util.concurrent.TimeUnit
 
 class SmsReceiver : BroadcastReceiver() {
@@ -22,14 +20,8 @@ class SmsReceiver : BroadcastReceiver() {
     }
 
     private fun handleWorkManager(context: Context) {
-        val sharedPreferences = EncryptedSharedPreferences.create(
-            "user_prefs",
-            "master_key",
-            context,
-            PrefKeyEncryptionScheme.AES256_SIV,
-            PrefValueEncryptionScheme.AES256_GCM
-        )
-        val isLoggedIn = sharedPreferences.getBoolean("is_logged_in", false)
+        val currentUser = FirebaseAuth.getInstance().currentUser
+        val isLoggedIn = currentUser != null
         Log.d("SmsReceiver", "Is logged in: $isLoggedIn")
 
         if (isLoggedIn) {

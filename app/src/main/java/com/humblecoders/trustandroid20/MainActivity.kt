@@ -19,6 +19,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme
 import androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +48,7 @@ import com.humblecoders.trustandroid20.ui.BannedAppsList
 import com.humblecoders.trustandroid20.ui.DeveloperDetailsScreen
 import com.humblecoders.trustandroid20.ui.HomeScreen
 import com.humblecoders.trustandroid20.ui.HomeScreenUI
+import com.humblecoders.trustandroid20.ui.QRScannerScreen
 import com.humblecoders.trustandroid20.ui.ShowAllBannedAppsScreen
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.launch
@@ -86,9 +88,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private var sharedPreferences: SharedPreferences? = null
-        
+
         fun getSharedPreferences(): SharedPreferences? = sharedPreferences
-        
+
         fun setSharedPreferences(prefs: SharedPreferences) {
             sharedPreferences = prefs
         }
@@ -130,7 +132,6 @@ class MainActivity : ComponentActivity() {
         setSharedPreferences(prefs)
         requestPermissions()
         openAutoStartSetting(this)
-        //scheduleDailyJob(this)
 
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         val packageName = packageName
@@ -139,8 +140,6 @@ class MainActivity : ComponentActivity() {
             intent.data = Uri.parse("package:$packageName")
             startActivity(intent)
         }
-
-
 
         enableEdgeToEdge()
 
@@ -184,8 +183,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-
-
     fun openAutoStartSetting(context: Context) {
         val prefs = getSharedPreferences() ?: return
         val autoStart = prefs.getBoolean("auto_start", false)
@@ -220,88 +217,63 @@ class MainActivity : ComponentActivity() {
             }
             context.startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            // If the specific activity is not found, show a message or guide
             Toast.makeText(context, "Please enable auto-start in your phone settings.", Toast.LENGTH_LONG).show()
         }
     }
 
-
-
     private fun proceedToApp() {
-        val prefs = getSharedPreferences() ?: return
-        val username = prefs.getString("username", "temp")
-        Globalvariable.username = username ?: "temp"
-
         setContent {
             TrustAndroid20Theme {
-                MainApp(prefs)
+                MainApp()
             }
         }
     }
 }
-fun scheduleDailyJob(context: Context) {
-    val jobScheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
-    val componentName = ComponentName(context, DailyWorkSchedulerService::class.java)
 
-    val jobInfo = JobInfo.Builder(1, componentName)
-        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY) // Require network if necessary
-        .setPersisted(true) // Ensure job persists after reboot
-        .setPeriodic(60 * 60 * 1000) // Schedule job every 20 minutes
-        .build()
-
-    jobScheduler.schedule(jobInfo)
-}
 @Composable
-fun MainApp(sharedPreferences: SharedPreferences) {
+fun MainApp() {
     val navController = rememberNavController()
     var bannedAppsList by remember { mutableStateOf<List<PackageInfo>>(emptyList()) }
     var allBannedApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
 
-    // Use Firebase Auth state listener for proper async handling
+    // Use Firebase Auth state for authentication
     var currentUser by remember { mutableStateOf<FirebaseUser?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
-    
-    LaunchedEffect(Unit) {
-        Log.d("MainActivity", "Setting up Firebase Auth state listener")
-        val auth = FirebaseAuth.getInstance()
-        Log.d("MainActivity", "Firebase Auth instance: $auth")
-        
-        // Check current user immediately first
-        val immediateUser = auth.currentUser
-        Log.d("MainActivity", "Immediate currentUser: ${immediateUser?.email}")
-        
-        if (immediateUser != null) {
-            Log.d("MainActivity", "Immediate user found: ${immediateUser.email}")
-            currentUser = immediateUser
-            isLoading = false
-        } else {
-            Log.d("MainActivity", "No immediate user found, setting up listener")
-        }
-        
-        val authStateListener = FirebaseAuth.AuthStateListener { authState ->
-            Log.d("MainActivity", "Firebase Auth state listener triggered")
-            Log.d("MainActivity", "Auth state currentUser: ${authState.currentUser?.email}")
-            currentUser = authState.currentUser
-            isLoading = false
-            Log.d("MainActivity", "Updated currentUser: ${currentUser?.email}")
-            Log.d("MainActivity", "Updated isLoading: $isLoading")
-        }
-        
-        auth.addAuthStateListener(authStateListener)
-    }
-    
-    val email = currentUser?.email ?: ""
-    val isLoggedIn = currentUser != null
-    
-    Log.d("MainActivity", "Firebase currentUser: ${currentUser?.email}")
-    Log.d("MainActivity", "isLoggedIn: $isLoggedIn")
-    Log.d("MainActivity", "email: '$email'")
-    Log.d("MainActivity", "isLoading: $isLoading")
+    var isAuthReady by remember { mutableStateOf(false) }
 
-    // Show loading screen while checking Firebase Auth
-    if (isLoading) {
+    // Set up Firebase Auth state listener
+    LaunchedEffect(Unit) {
+        val auth = FirebaseAuth.getInstance()
+
+        // Check immediate auth state
+        currentUser = auth.currentUser
+        Log.d("Auth", "Initial user: ${currentUser?.email}")
+
+        // Set up auth state listener
+        val authStateListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            val user = firebaseAuth.currentUser
+            Log.d("Auth", "Auth state changed. User: ${user?.email}")
+            currentUser = user
+
+            // Update SharedPreferences when auth state changes
+            val prefs = MainActivity.getSharedPreferences()
+            prefs?.edit()?.apply {
+                putBoolean("is_logged_in", user != null)
+                if (user != null) {
+                    putString("username", user.email)
+                } else {
+                    remove("username")
+                }
+                apply()
+            }
+        }
+
+        auth.addAuthStateListener(authStateListener)
+        isAuthReady = true
+    }
+
+    if (!isAuthReady) {
+        // Show loading while Firebase Auth initializes
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -320,62 +292,43 @@ fun MainApp(sharedPreferences: SharedPreferences) {
                 )
             }
         }
-    } else {
-        // Calculate start destination after loading is complete
-    val startDestination = when {
-            isLoggedIn && email.isNotBlank() -> "firstScreen/$email"
-        else -> "loginScreen"
+        return
     }
-        
-        Log.d("MainActivity", "Final startDestination: $startDestination")
-        Log.d("MainActivity", "Final isLoggedIn: $isLoggedIn")
-        Log.d("MainActivity", "Final email: '$email'")
-        
-        // Handle navigation when auth state changes
-        LaunchedEffect(isLoggedIn, email) {
-            if (isLoggedIn && email.isNotBlank()) {
-                Log.d("MainActivity", "Auth state changed - navigating to firstScreen/$email")
-                navController.navigate("firstScreen/$email") {
-                    popUpTo("loginScreen") { inclusive = true }
-                }
-            } else if (!isLoggedIn) {
-                Log.d("MainActivity", "User not logged in, navigating to loginScreen")
-                navController.navigate("loginScreen") {
-                    popUpTo("firstScreen") { inclusive = true }
+
+    val isLoggedIn = currentUser != null
+    val email = currentUser?.email ?: ""
+
+    // Determine start destination based on auth state
+    val startDestination = if (isLoggedIn) "firstScreen/$email" else "loginScreen"
+
+    Log.d("Navigation", "Auth ready. IsLoggedIn: $isLoggedIn, Email: '$email', StartDestination: $startDestination")
+
+    NavHost(navController = navController, startDestination = startDestination) {
+        composable("loginScreen") {
+            LoginScreen(authViewModel = AuthViewModel()) { authenticatedEmail ->
+                Log.d("Navigation", "Login success callback - Email: '$authenticatedEmail'")
+                // Navigation will be handled automatically by auth state listener
+                // Just navigate to make sure we're in sync
+                if (authenticatedEmail.isNotBlank()) {
+                    navController.navigate("firstScreen/$authenticatedEmail") {
+                        popUpTo("loginScreen") { inclusive = true }
+                    }
                 }
             }
         }
 
-    NavHost(navController = navController, startDestination = startDestination) {
-        composable("loginScreen") {
-            LoginScreen(authViewModel = AuthViewModel(), sharedPreferences = sharedPreferences) { email ->
-                Log.d("Navigation", "LoginScreen callback - Email: '$email'")
-                Log.d("Navigation", "LoginScreen callback - Email length: ${email.length}")
-                Log.d("Navigation", "LoginScreen callback - Email is blank: ${email.isBlank()}")
-                if (email.isNotBlank()) {
-                    Log.d("Navigation", "Navigating to firstScreen with email: '$email'")
-                    navController.navigate("firstScreen/$email") {
-                        popUpTo("loginScreen") { inclusive = true }
-                    }
-                } else {
-                    Log.e("Navigation", "ERROR: Email is blank in login callback!")
-                }
-            }
-        }
         composable(
             route = "firstScreen/{email}",
-            arguments = listOf(
-                navArgument("email") { type = NavType.StringType }
-            )
+            arguments = listOf(navArgument("email") { type = NavType.StringType })
         ) { backStackEntry ->
-            val email = backStackEntry.arguments?.getString("email") ?: ""
-            Log.d("Navigation", "firstScreen - Email from arguments: '$email'")
-            Log.d("Navigation", "firstScreen - Email length: ${email.length}")
-            Log.d("Navigation", "firstScreen - Email is blank: ${email.isBlank()}")
-            
-            // Safety check: if email is empty, navigate back to login
-            if (email.isBlank()) {
-                Log.e("Navigation", "ERROR: Email is blank in firstScreen, navigating to login")
+            val emailArg = backStackEntry.arguments?.getString("email") ?: ""
+            Log.d("Navigation", "firstScreen - Email from arguments: '$emailArg'")
+
+            // Use the current user's email rather than the navigation argument
+            val userEmail = currentUser?.email ?: emailArg
+
+            if (userEmail.isBlank() || currentUser == null) {
+                Log.e("Navigation", "No authenticated user, navigating to login")
                 LaunchedEffect(Unit) {
                     navController.navigate("loginScreen") {
                         popUpTo("firstScreen") { inclusive = true }
@@ -384,10 +337,11 @@ fun MainApp(sharedPreferences: SharedPreferences) {
                 return@composable
             }
 
+            // Start background worker
             val workRequest = PeriodicWorkRequestBuilder<BackgroundScanWorker>(60, TimeUnit.MINUTES).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 "BackgroundScanWorker",
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 workRequest
             )
 
@@ -395,55 +349,38 @@ fun MainApp(sharedPreferences: SharedPreferences) {
                 scheduleDailyJob(context)
             }
 
-            HomeScreenUI(sharedPreferences=sharedPreferences, email = email, onFeatureClick = { feature ->
-                Log.d("Navigation", "onFeatureClick called with feature: '$feature'")
-                Log.d("Navigation", "onFeatureClick - Current email: '$email'")
-                Log.d("Navigation", "onFeatureClick - Email is blank: ${email.isBlank()}")
-                
-                when (feature) {
-                    "Scanning" -> {
-                        Log.d("Navigation", "Navigating to secondScreen with email: '$email'")
-                        Log.d("Navigation", "Navigation string: 'secondScreen/$email'")
-                        if (email.isBlank()) {
-                            Log.e("Navigation", "ERROR: Email is blank, cannot navigate to secondScreen!")
-                        } else {
-                            navController.navigate("secondScreen/$email")
+            val sharedPreferences = MainActivity.getSharedPreferences()
+            HomeScreenUI(
+                sharedPreferences = sharedPreferences!!,
+                email = userEmail,
+                onFeatureClick = { feature ->
+                    when (feature) {
+                        "Scanning" -> navController.navigate("secondScreen/$userEmail")
+                        "Feature3" -> navController.navigate("feature3Screen")
+                        "Feature 4" -> {
+                            fetchAllBannedAppsFromFirestore {
+                                navController.navigate("showAllScreen")
+                                allBannedApps = it
+                            }
                         }
+                        "ContactDevelopers" -> navController.navigate("contactDevelopersScreen")
                     }
-                    "Feature3" -> {
-                        Log.d("Navigation", "Navigating to feature3Screen")
-                        navController.navigate("feature3Screen")
-                    }
-                    "Feature 4" -> {
-                        fetchAllBannedAppsFromFirestore {
-                            navController.navigate("showAllScreen")
-                            allBannedApps = it
-                        }
-                    }
-                    "ContactDevelopers" -> navController.navigate("contactDevelopersScreen")
-                }
-            }, bannedApps = bannedAppsList, onContactClick = {
-                navController.navigate("contactDevelopersScreen")
-            }, onHowToUseClick = {
-                navController.navigate("howToUseScreen")
-            }, onAdminClick = {
-                navController.navigate("adminScreen")
-            })
+                },
+                bannedApps = bannedAppsList,
+                onContactClick = { navController.navigate("contactDevelopersScreen") },
+                onHowToUseClick = { navController.navigate("howToUseScreen") },
+                onAdminClick = { navController.navigate("adminScreen") }
+            )
         }
+
         composable(
             route = "secondScreen/{email}",
-            arguments = listOf(
-                navArgument("email") { type = NavType.StringType }
-            )
+            arguments = listOf(navArgument("email") { type = NavType.StringType })
         ) { backStackEntry ->
-            val email = backStackEntry.arguments?.getString("email") ?: ""
-            Log.d("Navigation", "secondScreen - Email from arguments: '$email'")
-            Log.d("Navigation", "secondScreen - Email length: ${email.length}")
-            Log.d("Navigation", "secondScreen - Email is blank: ${email.isBlank()}")
-            
-            // Safety check: if email is empty, navigate back to login
-            if (email.isBlank()) {
-                Log.e("Navigation", "ERROR: Email is blank in secondScreen, navigating to login")
+            val emailArg = backStackEntry.arguments?.getString("email") ?: ""
+            val userEmail = currentUser?.email ?: emailArg
+
+            if (userEmail.isBlank() || currentUser == null) {
                 LaunchedEffect(Unit) {
                     navController.navigate("loginScreen") {
                         popUpTo("secondScreen") { inclusive = true }
@@ -451,19 +388,21 @@ fun MainApp(sharedPreferences: SharedPreferences) {
                 }
                 return@composable
             }
-            
+
             var showBannedApps by remember { mutableStateOf(false) }
+            val coroutineScope = rememberCoroutineScope()
+
             if (showBannedApps) {
                 BannedAppsList(bannedAppsList) { packageName ->
                     deleteApp(context, packageName)
                 }
             } else {
                 HomeScreen(
-                    userName = email,
-                    onUserNameChange = { /* No-op, as email should not change */ },
+                    userName = userEmail,
+                    onUserNameChange = { /* No-op */ },
                     onScanButtonClick = {
                         coroutineScope.launch {
-                            checkForBannedApps(context, email) {
+                            checkForBannedApps(context, userEmail) {
                                 bannedAppsList = it
                                 showBannedApps = true
                             }
@@ -472,6 +411,8 @@ fun MainApp(sharedPreferences: SharedPreferences) {
                 )
             }
         }
+
+        // ... rest of your composable routes remain the same
         composable("showAllScreen") {
             ShowAllBannedAppsScreen(allBannedApps)
         }
@@ -485,7 +426,6 @@ fun MainApp(sharedPreferences: SharedPreferences) {
             AdminScreen()
         }
         composable("feature3Screen") {
-            // Placeholder for Feature3 screen - you can implement this later
             Text(
                 text = "Feature 3 Screen",
                 modifier = Modifier
@@ -496,7 +436,6 @@ fun MainApp(sharedPreferences: SharedPreferences) {
                 fontSize = 24.sp
             )
         }
-        }
     }
 }
 
@@ -505,170 +444,145 @@ fun MainApp(sharedPreferences: SharedPreferences) {
 @Composable
 fun LoginScreen(
     authViewModel: AuthViewModel,
-    sharedPreferences: SharedPreferences,
-    onSignUpSuccess: (String) -> Unit // Pass email on success
+    onSignUpSuccess: (String) -> Unit
 ) {
-    sharedPreferences.edit().putBoolean("auto_start",true).apply()
+    val prefs = MainActivity.getSharedPreferences()
+    prefs?.edit()?.putBoolean("auto_start", true)?.apply()
+
     val signUpResult by authViewModel.authResult.observeAsState()
     val loginResult by authViewModel.authResult2.observeAsState()
 
-    var email by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    var showQRScanner by remember { mutableStateOf(true) } // Always show QR scanner
+    var scannedEmail by remember { mutableStateOf("") } // Store scanned email for signup
     val context = LocalContext.current
     val androidId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
     Globalvariable.androidId = androidId
-    var isLoading by remember { mutableStateOf(false) }
-    
+
     // Ensure Android ID meets Firebase password requirements (min 6 characters)
     val password = if (androidId.length >= 6) androidId else androidId + "123456".substring(0, 6 - androidId.length)
+    
+    // Function to handle automatic sign in/sign up
+    fun handleQRCodeScanned(email: String) {
+        scannedEmail = email // Store email for potential signup
+        if (isInternetAvailable(context)) {
+            isLoading = true
+            showQRScanner = false
+            Log.d("Auth", "Attempting login with QR scanned email: $email")
+            authViewModel.login(email, password)
+        } else {
+            Toast.makeText(context, "No internet connection. Please try again.", Toast.LENGTH_LONG).show()
+        }
+    }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF2E3B55),  // Dark Blue-Grey
-                        Color(0xFF1C2833),  // Darker Blue-Grey
-                        Color(0xFF0B1A30)   // Very Dark Blue-Grey
+                        Color(0xFF2E3B55),
+                        Color(0xFF1C2833),
+                        Color(0xFF0B1A30)
                     )
                 )
             )
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = "Login / Sign Up",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFFFDFEFE), // Light grey-white color
-            modifier = Modifier.padding(bottom = 24.dp)
-        )
-        
-        Text(
-            text = "Enter your email to continue",
-            fontSize = 14.sp,
-            color = Color(0xFFBDC3C7), // Light grey color
-            modifier = Modifier.padding(bottom = 32.dp)
-        )
-        TextField(
-            enabled = !isLoading, // Disable input while loading
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email", color = Color(0xFF2C3E50)) }, // Light grey-white color
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = Color(0xFFFDFEFE), // Light grey-white color
-                unfocusedIndicatorColor = Color(0xFFFDFEFE) // Light grey-white color
-            ),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email,
-                imeAction = ImeAction.Done
-            ),
-            singleLine = true
-        )
-        Button(
-            onClick = {
-                if (isInternetAvailable(context)) {
-                    if (email.isNotBlank() && isValidEmail(email)) {
-                        isLoading = true
-                        // Try to login first with email and Android ID
-                        Log.d("Auth", "Attempting login with email: $email, password length: ${password.length}")
-                        authViewModel.login(email, password)
-                    } else {
-                        Toast.makeText(context, "Please enter a valid email address", Toast.LENGTH_LONG).show()
-                    }
-                } else {
-                    Toast.makeText(context, "No internet connection. Please try again.", Toast.LENGTH_LONG).show()
+        if (showQRScanner) {
+            QRScannerScreen(
+                onQRCodeScanned = { email ->
+                    handleQRCodeScanned(email)
+                },
+                onBackPressed = {
+                    // Don't allow going back from QR scanner
                 }
-            },
-            colors = ButtonDefaults.buttonColors(Color(0xFF28B463)), // Military green
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp)
-                .height(50.dp),
-            shape = RoundedCornerShape(12.dp),
-            enabled = !isLoading // Disable button when isLoading is true
-        ) {
-            Text(
-                text = "Continue",
-                fontSize = 16.sp,
-                color = Color(0xFFFDFEFE) // Light grey-white color
             )
+        } else {
+            // Loading state
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator(
+                    color = Color(0xFFFDFEFE),
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+                Text(
+                    text = "Signing in...",
+                    fontSize = 16.sp,
+                    color = Color(0xFFFDFEFE)
+                )
+            }
         }
-        if (isLoading) {
-            // Show a loading indicator while buffering
-            CircularProgressIndicator(
-                color = Color(0xFFFDFEFE),
-                modifier = Modifier.padding(top = 16.dp)
-            )
-        }
+    }
 
-        LaunchedEffect(loginResult) { // Trigger on login state change
-            val isLoginSuccess = (loginResult as? Result.Success)?.data == true
-            val isLoginError = (loginResult as? Result.Error)?.exception != null
-            
-            if (isLoginSuccess) {
-                // Login successful - Firebase handles session automatically
-                Log.d("Navigation", "Login success - Email: '$email'")
-                Log.d("Navigation", "Login success - Email length: ${email.length}")
-                // No need to store login state - Firebase handles it
-                onSignUpSuccess(email)
-                Log.d("Auth", "Login successful for: $email")
-            } else if (isLoginError) {
-                // Login failed, try to sign up
-                val errorMessage = (loginResult as? Result.Error)?.exception?.message
-                Log.d("Auth", "Login failed with error: $errorMessage")
-                
-                // Check if it's a "user not found" error (new user)
-                if (errorMessage?.contains("There is no user record corresponding to this identifier") == true ||
-                    errorMessage?.contains("Invalid email or password") == true ||
-                    errorMessage?.contains("Login failed") == true ||
-                    errorMessage?.contains("auth credential is incorrect") == true) {
-                    // User doesn't exist, try to sign up
-                    Log.d("Auth", "User not found, attempting signup for: $email with password length: ${password.length}")
-                    authViewModel.signUp(email, password, email, password) // Using email as name and password as mobile
-                } else {
-                    // Other login errors (like network issues)
+    LaunchedEffect(loginResult) {
+        val result = loginResult
+        if (result != null) {
+            when (result) {
+                is Result.Success -> {
                     isLoading = false
-                    Toast.makeText(context, "Login failed: $errorMessage", Toast.LENGTH_LONG).show()
+                    showQRScanner = false
+                    Log.d("Auth", "Login successful")
+                    onSignUpSuccess("QR Login Success")
+                }
+                is Result.Error -> {
+                    val errorMessage = result.exception.message
+                    Log.d("Auth", "Login failed with error: $errorMessage")
+
+                    if (errorMessage?.contains("There is no user record") == true ||
+                        errorMessage?.contains("Invalid email") == true ||
+                        errorMessage?.contains("Login failed") == true ||
+                        errorMessage?.contains("auth credential is incorrect") == true) {
+                        Log.d("Auth", "User not found, attempting signup with email: $scannedEmail")
+                        authViewModel.signUp(scannedEmail, password, scannedEmail, password)
+                    } else {
+                        isLoading = false
+                        showQRScanner = true
+                        Toast.makeText(context, "Login failed: $errorMessage", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
+    }
 
-        LaunchedEffect(signUpResult) { // Trigger on signup state change
-            val isSuccess = (signUpResult as? Result.Success)?.data == true
-            val isError = (signUpResult as? Result.Error)?.exception != null
-            
-            if (isSuccess) {
-                // Signup successful - Firebase handles session automatically
-                Log.d("Navigation", "Signup success - Email: '$email'")
-                Log.d("Navigation", "Signup success - Email length: ${email.length}")
-                // No need to store login state - Firebase handles it
-                onSignUpSuccess(email)
-                Log.d("Auth", "Signup successful for: $email")
-            } else if (isError) {
-                isLoading = false
-                val errorMessage = (signUpResult as? Result.Error)?.exception?.message
-                Log.d("Auth", "Signup failed with error: $errorMessage")
-                
-                if (errorMessage?.contains("email address is already in use") == true ||
-                    errorMessage?.contains("Email already exists") == true) {
-                    // Email exists but login failed, wrong device ID
-                    Toast.makeText(context, "Device ID is wrong, contact the admin", Toast.LENGTH_LONG).show()
-                } else if (errorMessage?.contains("password") == true && errorMessage?.contains("weak") == true) {
-                    // Password too weak (Android ID might be too short)
-                    Toast.makeText(context, "Device ID is too short, contact the admin", Toast.LENGTH_LONG).show()
-                } else {
-                    // Other signup errors
-                    Toast.makeText(context, "Registration failed: $errorMessage", Toast.LENGTH_LONG).show()
+    LaunchedEffect(signUpResult) {
+        val result = signUpResult
+        if (result != null) {
+            when (result) {
+                is Result.Success -> {
+                    isLoading = false
+                    showQRScanner = false
+                    Log.d("Auth", "Signup successful")
+                    onSignUpSuccess("QR Signup Success")
+                }
+                is Result.Error -> {
+                    isLoading = false
+                    showQRScanner = true
+                    val errorMessage = result.exception.message
+                    Log.d("Auth", "Signup failed with error: $errorMessage")
+
+                    when {
+                        errorMessage?.contains("email address is already in use") == true ||
+                                errorMessage?.contains("Email already exists") == true -> {
+                            Toast.makeText(context, "Device ID is wrong, contact the admin", Toast.LENGTH_LONG).show()
+                        }
+                        errorMessage?.contains("password") == true && errorMessage.contains("weak") == true -> {
+                            Toast.makeText(context, "Device ID is too short, contact the admin", Toast.LENGTH_LONG).show()
+                        }
+                        else -> {
+                            Toast.makeText(context, "Registration failed: $errorMessage", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
             }
         }
     }
 }
+
 
 
 
@@ -687,6 +601,18 @@ fun isInternetAvailable(context: Context): Boolean {
     )
 }
 
+fun scheduleDailyJob(context: Context) {
+    val jobScheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+    val componentName = ComponentName(context, DailyWorkSchedulerService::class.java)
+
+    val jobInfo = JobInfo.Builder(1, componentName)
+        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY) // Require network if necessary
+        .setPersisted(true) // Ensure job persists after reboot
+        .setPeriodic(60 * 60 * 1000) // Schedule job every 20 minutes
+        .build()
+
+    jobScheduler.schedule(jobInfo)
+}
 
 
 

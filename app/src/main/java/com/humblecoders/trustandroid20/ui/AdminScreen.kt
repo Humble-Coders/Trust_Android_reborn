@@ -33,13 +33,13 @@ fun AdminScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Image(
-            painter = painterResource(id = R.mipmap.admin_foreground),
-            contentDescription = "Vikas Parashar",
-            modifier = Modifier
-                .size(200.dp)
-                .padding(8.dp)
-        )
+//        Image(
+//            painter = painterResource(id = R.mipmap.admin_foreground),
+//            contentDescription = "Vikas Parashar",
+//            modifier = Modifier
+//                .size(200.dp)
+//                .padding(8.dp)
+//        )
         Text(
             text = "Admin 1:Col. Vikas Parashar\n2 Corps Zone Work Shop\nPatiala",
             style = MaterialTheme.typography.bodyLarge.copy(
@@ -51,14 +51,14 @@ fun AdminScreen() {
         )
 
         Spacer(modifier = Modifier.height(16.dp))
-
-        Image(
-            painter = painterResource(id = R.mipmap.admin2_foreground),
-            contentDescription = "Ishank Goyal",
-            modifier = Modifier
-                .size(200.dp)
-                .padding(8.dp)
-        )
+//
+//        Image(
+//            painter = painterResource(id = R.mipmap.admin2_foreground),
+//            contentDescription = "Ishank Goyal",
+//            modifier = Modifier
+//                .size(200.dp)
+//                .padding(8.dp)
+//        )
         Text(
             text = "Admin 2: Prashant Rana\nEmail: psrana@gmail.com\nContact: 9313889932",
             style = MaterialTheme.typography.bodyLarge.copy(

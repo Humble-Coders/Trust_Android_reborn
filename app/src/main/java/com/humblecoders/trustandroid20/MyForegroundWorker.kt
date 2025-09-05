@@ -1,52 +1,36 @@
 package com.humblecoders.trustandroid20
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.util.Log
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme
-import androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.google.firebase.auth.FirebaseAuth
 
 class MyForegroundWorker(context: Context, workerParams: WorkerParameters) : CoroutineWorker(context, workerParams) {
 
-    private var userName: String = "temp"
-    private var isLoggedIn: Boolean = false
-
     override suspend fun doWork(): Result {
-        fetchLoggedInStatusFromPreferences()
-        
-        if (isLoggedIn) {
-            fetchUsernameFromPreferences()
-            Log.d("Worker", "Background scan started")
-            checkForBannedApps(applicationContext, userName) {
-                Log.d("Worker", "Background scan completed")
+        return try {
+            // Check Firebase Auth state instead of SharedPreferences
+            val currentUser = FirebaseAuth.getInstance().currentUser
+            val isLoggedIn = currentUser != null
+            val userName = currentUser?.email ?: "temp"
+
+            Log.d("MyForegroundWorker", "Firebase currentUser: ${currentUser?.email}")
+            Log.d("MyForegroundWorker", "isLoggedIn: $isLoggedIn")
+
+            if (isLoggedIn && userName != "temp") {
+                Log.d("MyForegroundWorker", "Background scan started for user: $userName")
+                checkForBannedApps(applicationContext, userName) {
+                    Log.d("MyForegroundWorker", "Background scan completed")
+                }
+                Result.success()
+            } else {
+                Log.d("MyForegroundWorker", "User not logged in, skipping background scan")
+                Result.success()
             }
-            return Result.success()
-        } else {
-            Log.d("Worker", "User not logged in, skipping background scan")
-            return Result.success()
+        } catch (e: Exception) {
+            Log.e("MyForegroundWorker", "Error in background scan", e)
+            Result.retry()
         }
-    }
-
-    private fun fetchUsernameFromPreferences() {
-        val sharedPreferences = getEncryptedSharedPreferences()
-        userName = sharedPreferences.getString("username", "temp") ?: "temp"
-    }
-    
-    private fun fetchLoggedInStatusFromPreferences() {
-        val sharedPreferences = getEncryptedSharedPreferences()
-        isLoggedIn = sharedPreferences.getBoolean("is_logged_in", false)
-    }
-
-    private fun getEncryptedSharedPreferences(): SharedPreferences {
-        return EncryptedSharedPreferences.create(
-            "user_prefs",
-            "master_key",
-            applicationContext,
-            PrefKeyEncryptionScheme.AES256_SIV,
-            PrefValueEncryptionScheme.AES256_GCM
-        )
     }
 }

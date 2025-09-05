@@ -1,15 +1,8 @@
 package com.humblecoders.trustandroid20.ui
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageInfo
-import android.graphics.pdf.PdfDocument
-import android.os.Environment
-import android.provider.Settings
-import android.util.Log
-import java.text.SimpleDateFormat
-import java.util.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,21 +14,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,25 +37,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
 import com.humblecoders.trustandroid20.R
 import com.humblecoders.trustandroid20.handleFeature2
 import com.humblecoders.trustandroid20.handleFeature3
-import com.google.firebase.firestore.FirebaseFirestore
-import kotlinx.coroutines.launch
-import java.io.File
-import java.io.FileOutputStream
-
-import java.io.IOException
-
 
 
 @SuppressLint("HardwareIds")
 @Composable
 fun HomeScreenUI( sharedPreferences: SharedPreferences, email: String, onFeatureClick: (String) -> Unit, bannedApps: List<PackageInfo>, onAdminClick : ()-> Unit , onContactClick: () -> Unit, onHowToUseClick: () -> Unit) {
     val context = LocalContext.current
-    val androidId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
-    //val email = sharedPreferences.getString("username", "") ?: ""
     val name2 = sharedPreferences.getString("name", "") ?: ""
     Column(
         modifier = Modifier
@@ -116,19 +94,12 @@ fun HomeScreenUI( sharedPreferences: SharedPreferences, email: String, onFeature
                 )
             }
         }
-//        LaunchedEffect(showDialog) {
-//            if (showDialog) {
-//                fetchNameFromFirestore(email) { fetchedName ->
-//                    myName = fetchedName.toString()
-//                }
-//            }
-//        }
 
 
 
 
 
-        var userName by remember { mutableStateOf("") }
+
         val scannerIcon = ImageVector.vectorResource(id = R.drawable.scanner_foreground)
         val downloadIcon = ImageVector.vectorResource(id = R.drawable.ic_download_foreground)
         val shareIcon = ImageVector.vectorResource(id = R.drawable.share_foreground)
@@ -185,7 +156,7 @@ fun HomeScreenUI( sharedPreferences: SharedPreferences, email: String, onFeature
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "We together will fight, as we are Kharga Corps",
+                text = "Guarding Android, Securing Trust",
                 style = MaterialTheme.typography.bodyLarge.copy(
                     color = Color(0xFFD1E8E2), // Light Grey
                     fontSize = 18.sp
@@ -196,19 +167,19 @@ fun HomeScreenUI( sharedPreferences: SharedPreferences, email: String, onFeature
 
             Spacer(modifier = Modifier.height(16.dp))
             Row {
-                Text(
-                    text = "Contact Admin",
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = Color(0xFF728C8D), // Army Green
-                        fontSize = 18.sp,
-                        textDecoration = TextDecoration.Underline
-                    ),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .clickable { onAdminClick() }
-                        .padding(top = 16.dp)
-                )
-                Spacer(modifier = Modifier.width(16.dp))
+//                Text(
+//                    text = "Contact Admin",
+//                    style = MaterialTheme.typography.bodyLarge.copy(
+//                        color = Color(0xFF728C8D), // Army Green
+//                        fontSize = 18.sp,
+//                        textDecoration = TextDecoration.Underline
+//                    ),
+//                    textAlign = TextAlign.Center,
+//                    modifier = Modifier
+//                        .clickable { onAdminClick() }
+//                        .padding(top = 16.dp)
+//                )
+//                Spacer(modifier = Modifier.width(16.dp))
                 Text(
                     text = "Contact Developers",
                     style = MaterialTheme.typography.bodyLarge.copy(
@@ -222,127 +193,23 @@ fun HomeScreenUI( sharedPreferences: SharedPreferences, email: String, onFeature
                         .padding(top = 16.dp)
                 )
             }
-            Text(
-                text = "How to use the app?",
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = Color(0xFF728C8D), // Army Green
-                    fontSize = 18.sp,
-                    textDecoration = TextDecoration.Underline
-                ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .clickable { onHowToUseClick()}
-                    .padding(top = 16.dp)
-            )
+//            Text(
+//                text = "How to use the app?",
+//                style = MaterialTheme.typography.bodyLarge.copy(
+//                    color = Color(0xFF728C8D), // Army Green
+//                    fontSize = 18.sp,
+//                    textDecoration = TextDecoration.Underline
+//                ),
+//                textAlign = TextAlign.Center,
+//                modifier = Modifier
+//                    .clickable { onHowToUseClick()}
+//                    .padding(top = 16.dp)
+//            )
         }
     }
 }
 
 
-///checking attendance
-
-fun fetchDocumentsNotUpdatedToday(callback: (List<Map<String, Any>>, Int) -> Unit) {
-    val firestore = FirebaseFirestore.getInstance()
-    val devicesCollection = firestore.collection("devices")
-
-    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    val todayDate = dateFormat.format(Date())
-    val yesterdayDate = dateFormat.format(Calendar.getInstance().apply {
-        add(Calendar.DATE, -1)
-    }.time)
-
-    val resultList = mutableListOf<Map<String, Any>>()
-    var emptyAttendanceCount = 0
-
-    devicesCollection.get().addOnSuccessListener { querySnapshot ->
-        for (document in querySnapshot) {
-            val data = document.data
-            val attendanceDate = data["attendance"] as? String
-            if (attendanceDate.isNullOrEmpty()) {
-                emptyAttendanceCount++
-            } else if (attendanceDate != todayDate && attendanceDate != yesterdayDate) {
-                val filteredData = data.filterKeys { key ->
-                    key !in listOf("password", "verified", "userType", "wasVerifiedBefore")
-                }
-                resultList.add(filteredData)
-            }
-        }
-        callback(resultList, emptyAttendanceCount)
-    }.addOnFailureListener { exception ->
-        Log.e("FirestoreError", "Error fetching documents: ${exception.message}")
-    }
-}
-
-fun generatePdf2(context: Context, data: List<Map<String, Any>>, emptyAttendanceCount: Int, fileName: String) {
-    if (data.isEmpty() && emptyAttendanceCount == 0) {
-        Log.e("PDF Generation", "No data available to generate the report.")
-        return
-    }
-
-    val pdfDocument = PdfDocument()
-    val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
-
-    // Start a page
-    var page = pdfDocument.startPage(pageInfo)
-    var canvas = page.canvas
-    val paint = android.graphics.Paint()
-    val titlePaint = android.graphics.Paint()
-    titlePaint.textSize = 24f
-    titlePaint.isFakeBoldText = true
-
-    val margin = 20f
-    var yPosition = margin
-
-    // Draw the title
-    canvas.drawText("Devices Attendance Report", margin, yPosition, titlePaint)
-    yPosition += titlePaint.textSize + 10f
-
-    paint.textSize = 12f
-
-    // Add empty attendance count
-    canvas.drawText("Number of devices with empty attendance: $emptyAttendanceCount", margin, yPosition, titlePaint)
-    yPosition += titlePaint.textSize + 20f
-
-    var documentNumber = 1
-
-    // Draw the data
-    for (item in data) {
-        // Draw the document number
-        canvas.drawText("Document #$documentNumber", margin, yPosition, titlePaint)
-        yPosition += titlePaint.textSize + 10f
-
-        for ((key, value) in item) {
-            if (yPosition > pageInfo.pageHeight - margin) {
-                pdfDocument.finishPage(page)
-                page = pdfDocument.startPage(pageInfo)
-                canvas = page.canvas
-                canvas.drawText("Devices Attendance Report (contd.)", margin, margin, titlePaint)
-                yPosition = margin + titlePaint.textSize + 10f
-            }
-            canvas.drawText("$key: ${value.toString()}", margin, yPosition, paint)
-            yPosition += paint.textSize + 5f
-        }
-        yPosition += paint.textSize + 10f
-
-        // Increment the document number after each document
-        documentNumber++
-    }
-
-    // Finish the page
-    pdfDocument.finishPage(page)
-
-    // Write the document content
-    val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), fileName)
-    try {
-        pdfDocument.writeTo(FileOutputStream(file))
-        Log.d("PDF Generation", "PDF file generated successfully: ${file.absolutePath}")
-    } catch (e: IOException) {
-        Log.e("PDF Generation", "Error generating PDF file: ${e.message}")
-    }
-
-    // Close the document
-    pdfDocument.close()
-}
 
 
 

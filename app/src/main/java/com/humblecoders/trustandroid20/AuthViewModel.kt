@@ -51,4 +51,21 @@ class AuthViewModel : ViewModel(){
             }
         }
     }
+
+    fun logout() {
+        viewModelScope.launch {
+            try {
+                FirebaseAuth.getInstance().signOut()
+                // Clear any cached data if needed
+                val prefs = MainActivity.getSharedPreferences()
+                prefs?.edit()?.apply {
+                    putBoolean("is_logged_in", false)
+                    remove("username")
+                    apply()
+                }
+            } catch (e: Exception) {
+                // Handle logout error if needed
+            }
+        }
+    }
 }

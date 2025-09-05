@@ -71,23 +71,6 @@ fun DeveloperDetailsScreen() {
             modifier = Modifier.padding(8.dp)
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
 
-        Image(
-            painter = painterResource(id = R.mipmap.randam_foreground),
-            contentDescription = "New Developer",
-            modifier = Modifier
-                .size(150.dp)
-                .padding(8.dp)
-        )
-        Text(
-            text = "Developer 3: Ratn Govindam\nEmail: rg.ratn@gmail.com\nContact: 9779791959",
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = Color(0xFFD1E8E2), // Light Grey
-                fontSize = 18.sp
-            ),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(8.dp).padding(bottom =32.dp)
-        )
     }
 }

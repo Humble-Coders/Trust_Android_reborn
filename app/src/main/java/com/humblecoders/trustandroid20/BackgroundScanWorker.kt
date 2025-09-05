@@ -8,28 +8,29 @@ import com.google.firebase.auth.FirebaseAuth
 
 class BackgroundScanWorker(context: Context, workerParams: WorkerParameters) : CoroutineWorker(context, workerParams) {
 
-    private var userName: String = "temp"
-    private var isLoggedIn: Boolean = false
-
     override suspend fun doWork(): Result {
-        // Check Firebase Auth state instead of SharedPreferences
-        val currentUser = FirebaseAuth.getInstance().currentUser
-        isLoggedIn = currentUser != null
-        userName = currentUser?.email ?: "temp"
-        
-        Log.d("Worker", "Firebase currentUser: ${currentUser?.email}")
-        Log.d("Worker", "isLoggedIn: $isLoggedIn")
-        
-        if (isLoggedIn && userName != "temp") {
-            Log.d("Worker", "Background scan started for user: $userName")
-            checkForBannedApps(applicationContext, userName) {
-                Log.d("Worker", "Background scan completed")
+        return try {
+            // Check Firebase Auth state instead of SharedPreferences
+            val currentUser = FirebaseAuth.getInstance().currentUser
+            val isLoggedIn = currentUser != null
+            val userName = currentUser?.email ?: "temp"
+
+            Log.d("BackgroundScanWorker", "Firebase currentUser: ${currentUser?.email}")
+            Log.d("BackgroundScanWorker", "isLoggedIn: $isLoggedIn")
+
+            if (isLoggedIn && userName != "temp") {
+                Log.d("BackgroundScanWorker", "Background scan started for user: $userName")
+                checkForBannedApps(applicationContext, userName) {
+                    Log.d("BackgroundScanWorker", "Background scan completed")
+                }
+                Result.success()
+            } else {
+                Log.d("BackgroundScanWorker", "User not logged in, skipping background scan")
+                Result.success()
             }
-            return Result.success()
-        } else {
-            Log.d("Worker", "User not logged in, skipping background scan")
-            return Result.success()
+        } catch (e: Exception) {
+            Log.e("BackgroundScanWorker", "Error in background scan", e)
+            Result.retry()
         }
     }
-
 }
