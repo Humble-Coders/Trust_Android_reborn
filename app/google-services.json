@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "196848131912",
+    "project_id": "trust-android-reborn",
+    "storage_bucket": "trust-android-reborn.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:196848131912:android:07fc6a5792fe04da9e9d7d",
+        "android_client_info": {
+          "package_name": "com.humblecoders.trustandroid20"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDssPemT6ecAkgqXZPJJYMGACIIvkeON4w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
